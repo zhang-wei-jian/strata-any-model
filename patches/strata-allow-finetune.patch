@@ -1,0 +1,57 @@
+diff --git a/terminal/strata_control/discovery.py b/terminal/strata_control/discovery.py
+index 13f91acbe..cfda5f4b8 100644
+--- a/terminal/strata_control/discovery.py
++++ b/terminal/strata_control/discovery.py
+@@ -558,6 +558,9 @@ def run_config_for(gguf: Path, install_places: list[Place]) -> Path | None:
+         for cfg_path in config_files(place.path):
+             data = _read_json(cfg_path)
+             args = [str(a) for a in data.get("args") or []]
++            own = data.get("own_gguf_files")                     # a fine-tune split into a trunk at setup: its own shard1 is named only here
++            if isinstance(own, dict):
++                args += [str(v) for v in own.values() if v]
+             if any(os.path.normcase(a) == want for a in args if a.lower().endswith(".gguf")):
+                 return cfg_path
+     return None
+diff --git a/terminal/strata_control/model_scan.py b/terminal/strata_control/model_scan.py
+index bb532a5f6..a9e28830f 100644
+--- a/terminal/strata_control/model_scan.py
++++ b/terminal/strata_control/model_scan.py
+@@ -37,6 +37,18 @@ KNOWN_ARCHS = {"qwen4exp", "qwen35moe", "hy_v4_flash", "inkling2", "inkling2_loo
+ PLE_TENSOR = re.compile(r"per_layer_token_embd|ple_embd|ngram", re.I)
+ MTP_TENSOR = re.compile(r"(^|\.)mtp\.|nextn|eh_proj", re.I)
+ 
++
++def _own_whole(p: Path) -> bool:
++    """LOCAL PATCH (allow fine-tunes): a GGUF whose header parses and whose tensors all lie inside the file is accepted, whatever its size/SHA."""
++    if p.suffix.lower() != ".gguf":
++        return False
++    try:
++        from strata_control import gguf_preflight
++        gguf_preflight.inspect_metadata(Path(p))
++        return True
++    except Exception:                                  # noqa: BLE001 - unreadable / cut short
++        return False
++
+ ROLE_WORDS = {"model": "model", "shard1": "model, part 1", "shard2": "per-layer embeddings (PLE), part 2", "ple": "per-layer embeddings (PLE)", "mtp": "draft layer (MTP)",
+               "mmproj": "picture reader", "vision": "picture reader", "loop": "Loop adapter", "other": "other file"}
+ 
+@@ -459,7 +471,9 @@ def scan(path, verify: str = "size", dest: str | None = None, *, setup=None, on_
+                 row["role"] = pin["role"]
+             elif ident.get("error") is None and pin["role"] in ("model", "shard1", "shard2") and row["role"] in ("other",):
+                 row["role"] = pin["role"]
+-            if st.st_size != pin["size"]:
++            if st.st_size != pin["size"] and _own_whole(p):
++                row.update(verified="not_pinned", note=f"{p.name} differs from the published file in size but is a complete GGUF (fine-tune or another build); used as it is.")
++            elif st.st_size != pin["size"]:
+                 row.update(verified="mismatch", note=f"{p.name} is {st.st_size:,} bytes; the published file is {pin['size']:,}. Your file is not changed.")
+             else:
+                 key = _key(p, st)
+@@ -472,6 +486,8 @@ def scan(path, verify: str = "size", dest: str | None = None, *, setup=None, on_
+                 if kept is not None and pin["sha"]:
+                     if kept == pin["sha"]:
+                         row["verified"] = "yes"
++                    elif _own_whole(p):
++                        row.update(verified="not_pinned", note=f"{p.name} is not the published file (checksum differs) but is a complete GGUF (fine-tune or another build); used as it is.")
+                     else:
+                         row.update(verified="mismatch", note=f"{p.name} is not the published file (its checksum differs). It may be another version or a fine-tune. Your file is not changed.")
+                 elif pin["sha"] is None and verify != "none":

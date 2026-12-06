@@ -1,0 +1,3 @@
+files/** -text
+patches/** -text
+*.sh text eol=lf
