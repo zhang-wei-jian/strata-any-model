@@ -35,7 +35,12 @@ bash install.sh
 
 脚本会先核对安装目录 `%LOCALAPPDATA%\Strata\components\control\0.1.75.2\strata_control\` 里的文件，和官方原版的 SHA256 一致才会替换，替换前把原文件备份成 `.orig`。装完后要完全退出 Strata（托盘图标也要退出），再重新打开。
 
-也可以从 Release 下载 zip，解压后运行 `install.sh`。
+以后要更新，在仓库目录里拉取最新代码，再重新安装：
+
+```bash
+git pull
+bash install.sh
+```
 
 ## 还原
 
