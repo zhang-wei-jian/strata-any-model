@@ -549,9 +549,11 @@ def scan(path, verify: str = "size", dest: str | None = None, *, setup=None, on_
         result["other"].append(r["path"])
     generic = _generic_sets(rows, reg, write_to, used) if not builds else []
     builds += generic
-    if not builds:
+    if not any(b["can_start"] for b in builds):
+        # third-party / fine-tuned files: identify by GGUF header (arch, tensor count, quant types) via plan_import
         guess = _unpinned_models(rows)
-        builds += guess
+        if guess:
+            builds = guess + [b for b in builds if b["can_start"]]
     result["files"] = rows
     result["builds"] = builds
     if not builds:

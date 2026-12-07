@@ -6,12 +6,13 @@
 
 ## 改了什么
 
-只改 Control 组件里的两个 Python 文件，不动前端和引擎：
+只改 Control 组件里的三个 Python 文件，不动前端和引擎：
 
 | 文件 | 改动 |
 |---|---|
 | `strata_control/model_scan.py` | 文件结构和官方版本一致（分片数、PLE、mmproj 对得上）时，第 1 部分 SHA 不同也照常放行 |
 | `strata_control/discovery.py` | `run_config_for` 同时比对配置里的 `own_gguf_files`，这样已经装好的微调模型下次能直接用“已保存的设置”启动，不会每次重新验证、重新准备 trunk |
+| `setup.py` | 重新安装时，本次在你自己模型目录里找到的图片组件（mmproj）优先，不再被旧配置里的路径（例如 LM Studio 目录下的副本）覆盖 |
 
 完整的改动见 [`patches/strata-allow-finetune.patch`](patches/strata-allow-finetune.patch)，它基于上游提交 `209be8e61`（Control 0.1.75.2）。
 
@@ -48,7 +49,7 @@ bash install.sh
 bash restore.sh
 ```
 
-官方的 Control 更新会覆盖这两个文件。更新之后，需要等这里出了对应新版本的补丁再装。
+官方的 Control 更新会覆盖这三个文件。更新之后，需要等这里出了对应新版本的补丁再装。
 
 ## 免责
 
